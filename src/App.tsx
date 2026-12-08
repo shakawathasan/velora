@@ -1,5 +1,4 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {registerSW} from 'virtual:pwa-register';
 import {DownloadManager} from './components/DownloadManager';
 import {HomeDownloader} from './components/HomeDownloader';
 import {MediaLibrary} from './components/MediaLibrary';
@@ -7,6 +6,7 @@ import {MediaPlayerModal, type PlayableSource} from './components/MediaPlayerMod
 import {OfflineBanner} from './components/OfflineBanner';
 import {SettingsView} from './components/SettingsView';
 import {TopNav, type AppTab} from './components/TopNav';
+import {apiUrl} from './lib/api';
 import {
   clearAllLibrary,
   deleteLibraryItem,
@@ -26,8 +26,6 @@ import type {
   QualityOption,
   VeloraSettings,
 } from './types/velora';
-
-registerSW({immediate: true});
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('downloader');
@@ -53,28 +51,46 @@ export default function App() {
     return () => mq.removeEventListener('change', applyTheme);
   }, [settings.theme]);
 
+  // Safely register PWA service worker when supported
+  useEffect(() => {
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      import('virtual:pwa-register')
+        .then(({registerSW}) => {
+          registerSW({immediate: true});
+        })
+        .catch(() => {
+          // Ignore service worker registration failures in restricted environments
+        });
+    }
+  }, []);
+
   // Initial load of Library & active server jobs
   useEffect(() => {
     void listLibraryItems().then(setLibraryItems);
-    void fetch('/api/jobs')
-      .then((r) => (r.ok ? r.json() : {jobs: []}))
+    void fetch(apiUrl('/api/jobs'))
+      .then(async (r) => {
+        if (!r.ok) return {jobs: []};
+        const ct = r.headers.get('content-type') || '';
+        if (!ct.includes('application/json')) return {jobs: []};
+        return r.json();
+      })
       .then((data: {jobs?: DownloadJob[]}) => {
         if (Array.isArray(data.jobs)) setJobs(data.jobs);
       })
       .catch(() => {});
-  }, []);
+  }, [settings.apiBaseUrl]);
 
   const handleSaveJobToLibrary = useCallback(async (job: DownloadJob) => {
     setSavingJobIds((prev) => new Set(prev).add(job.id));
     try {
-      const res = await fetch(`/api/files/${job.id}`);
+      const res = await fetch(apiUrl(`/api/files/${job.id}`));
       if (!res.ok) throw new Error('Unable to fetch finished file.');
       const blob = await res.blob();
 
       let thumbDataUrl: string | null = null;
       if (job.thumbUrl) {
         try {
-          const tRes = await fetch(job.thumbUrl);
+          const tRes = await fetch(apiUrl(job.thumbUrl));
           if (tRes.ok) {
             const tBlob = await tRes.blob();
             thumbDataUrl = await new Promise<string | null>((resolve) => {
@@ -139,7 +155,7 @@ export default function App() {
     if (!hasRunningJobs) return;
     const interval = setInterval(async () => {
       try {
-        const res = await fetch('/api/jobs');
+        const res = await fetch(apiUrl('/api/jobs'));
         if (!res.ok) return;
         const data = (await res.json()) as {jobs?: DownloadJob[]};
         if (Array.isArray(data.jobs)) {
@@ -204,7 +220,7 @@ export default function App() {
   }, [jobs, settings.autoSaveToLibrary, settings.downloadNotifications, handleSaveJobToLibrary]);
 
   const handleStartDownload = async (item: AnalysedMediaItem, choice: QualityOption) => {
-    const res = await fetch('/api/jobs', {
+    const res = await fetch(apiUrl('/api/jobs'), {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({
@@ -221,7 +237,7 @@ export default function App() {
   };
 
   const handleJobAction = async (id: string, action: 'pause' | 'resume' | 'cancel' | 'retry') => {
-    const res = await fetch(`/api/jobs/${id}/${action}`, {method: 'POST'});
+    const res = await fetch(apiUrl(`/api/jobs/${id}/${action}`), {method: 'POST'});
     if (!res.ok) return;
     const updated = (await res.json()) as DownloadJob;
     if (action === 'retry') {

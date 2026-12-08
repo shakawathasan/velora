@@ -129,6 +129,7 @@ export interface VeloraSettings {
   downloadNotifications: boolean;
   theme: ThemePreference;
   autoSaveToLibrary: boolean;
+  apiBaseUrl: string;
 }
 
 export const DEFAULT_SETTINGS: VeloraSettings = {
@@ -141,4 +142,5 @@ export const DEFAULT_SETTINGS: VeloraSettings = {
   downloadNotifications: false,
   theme: 'system',
   autoSaveToLibrary: true,
+  apiBaseUrl: '',
 };

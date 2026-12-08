@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {apiUrl} from '../lib/api';
 import {formatBytes, formatDuration} from '../lib/platforms';
 import {getLibraryBlob} from '../lib/storage';
 import type {DownloadJob, LibraryItem, MediaKind} from '../types/velora';
@@ -91,7 +92,7 @@ export const MediaPlayerModal: React.FC<MediaPlayerModalProps> = ({
     if (!source) return;
 
     if (source.type === 'job') {
-      setMediaUrl(`/api/files/${source.job.id}?inline=1`);
+      setMediaUrl(apiUrl(`/api/files/${source.job.id}?inline=1`));
       return;
     }
 

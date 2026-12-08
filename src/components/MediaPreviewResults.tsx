@@ -10,6 +10,7 @@ import {
   Square,
 } from 'lucide-react';
 import React, {useEffect, useMemo, useState} from 'react';
+import {apiUrl} from '../lib/api';
 import {formatBytes, formatDuration, platformDisplayName} from '../lib/platforms';
 import type {
   AnalysedMediaItem,
@@ -76,7 +77,7 @@ const MediaThumbnail: React.FC<{item: AnalysedMediaItem; compact?: boolean}> = (
       }`}
     >
       <img
-        src={item.thumbUrl}
+        src={apiUrl(item.thumbUrl)}
         alt={item.title}
         referrerPolicy="no-referrer"
         onError={() => setFailed(true)}
@@ -346,7 +347,7 @@ export const MediaPreviewResults: React.FC<MediaPreviewResultsProps> = ({
               {activeJob?.status === 'ready' && (
                 <>
                   <a
-                    href={`/api/files/${activeJob.id}`}
+                    href={apiUrl(`/api/files/${activeJob.id}`)}
                     download={activeJob.filename}
                     className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#141519] dark:bg-[#F3F4F6] text-white dark:text-[#111216] hover:bg-zinc-800 dark:hover:bg-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
                   >

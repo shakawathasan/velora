@@ -320,6 +320,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </section>
 
+      {/* Backend Server URL (for static hosting like GitHub Pages) */}
+      <section className="rounded-2xl bg-white dark:bg-[#191B21] border border-zinc-200/90 dark:border-zinc-800 p-5 sm:p-6 space-y-3">
+        <h2 className="font-display text-lg font-bold text-[#141519] dark:text-zinc-100">
+          Backend server connection
+        </h2>
+        <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
+          Leave blank when using VELORA from its full-stack server. If you host the frontend on GitHub Pages, enter the URL of your running VELORA Node server (for example, on Render, Railway, or your own host).
+        </p>
+        <input
+          type="url"
+          value={settings.apiBaseUrl}
+          onChange={(e) => onUpdateSettings({apiBaseUrl: e.target.value})}
+          placeholder="https://your-velora-server.example.com (optional)"
+          aria-label="Backend server URL"
+          className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#F7F7F5] dark:bg-[#111216] border border-zinc-200 dark:border-zinc-700 text-sm font-mono text-[#141519] dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:border-[#5B46F6]"
+        />
+      </section>
+
       {/* Storage Management */}
       <section className="rounded-2xl bg-white dark:bg-[#191B21] border border-zinc-200/90 dark:border-zinc-800 p-5 sm:p-6 space-y-4">
         <h2 className="font-display text-lg font-bold text-[#141519] dark:text-zinc-100">

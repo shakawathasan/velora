@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import React, {useMemo, useRef, useState} from 'react';
 import {useOnlineStatus} from '../hooks/useOnlineStatus';
+import {apiUrl} from '../lib/api';
 import {formatBytes, inspectUrlInput, platformDisplayName} from '../lib/platforms';
 import type {
   AnalysedMediaItem,
@@ -92,11 +93,17 @@ export const HomeDownloader: React.FC<HomeDownloaderProps> = ({
     setAnalysing(true);
 
     try {
-      const res = await fetch('/api/analyse', {
+      const res = await fetch(apiUrl('/api/analyse'), {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({url: check.normalizedUrl}),
       });
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        throw new Error(
+          'The VELORA media extraction backend is not reachable on this host. If this site is hosted on static GitHub Pages, set your running VELORA server URL in Settings or run the Node server.'
+        );
+      }
       const payload = (await res.json().catch(() => ({}))) as {
         items?: AnalysedMediaItem[];
         error?: string;

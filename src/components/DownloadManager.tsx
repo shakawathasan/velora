@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import React, {useState} from 'react';
+import {apiUrl} from '../lib/api';
 import {formatBytes, formatEta, formatSpeed, platformDisplayName} from '../lib/platforms';
 import type {DownloadJob, HistoryEntry} from '../types/velora';
 
@@ -259,7 +260,7 @@ export const DownloadManager: React.FC<DownloadManagerProps> = ({
                     {job.status === 'ready' && (
                       <>
                         <a
-                          href={`/api/files/${job.id}`}
+                          href={apiUrl(`/api/files/${job.id}`)}
                           download={job.filename}
                           className="min-h-[44px] px-4 py-2 rounded-xl bg-[#5B46F6] hover:bg-[#4B37E0] text-white text-sm font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap"
                         >
