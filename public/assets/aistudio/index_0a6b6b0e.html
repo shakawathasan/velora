@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VELORA</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f6f5f2;--card:#fff;--ink:#1b1c21;--mute:#6b6d76;--line:#dedde2;--accent:#6246ea;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#17181d;--card:#202229;--ink:#f2f1ee;--mute:#a3a5af;--line:#34363f;--accent:#8f7aff;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:24px 20px 64px}
+h1{font-size:clamp(2.2rem,8vw,4rem);line-height:1.05;letter-spacing:-.04em;margin:12vh 0 12px}
+p,small{color:var(--mute)}
+form{display:flex;flex-wrap:wrap;gap:8px;margin-top:28px}
+input{flex:1 1 100%;font:inherit;padding:18px;border:2px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink)}
+input:focus{border-color:var(--accent);outline:0}
+button,select,a.btn{font:600 15px Manrope,sans-serif;min-height:44px;padding:10px 18px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none;cursor:pointer}
+.go{background:var(--accent);border-color:var(--accent);color:#fff;margin-left:auto}
+article{background:var(--card);border-radius:22px;padding:16px;margin-top:20px}
+article img{width:100%;max-height:420px;object-fit:contain;border-radius:12px}
+progress{width:100%;accent-color:var(--accent)}
+footer{margin-top:56px;font-size:13px}
+</style>
+</head>
+<body>
+<main>
+<strong>VELORA</strong>
+<h1>Your favourite media. One simple download.</h1>
+<p>Paste a public Facebook, Instagram or Pinterest link.</p>
+<form id="form">
+  <input id="url" type="url" required placeholder="https://…" aria-label="Media link">
+  <button type="button" id="paste">Paste</button>
+  <button type="reset">Clear</button>
+  <button class="go">Analyse</button>
+</form>
+<p id="msg" role="status"></p>
+<div id="results"></div>
+<h2>Recent downloads</h2>
+<div id="history"></div>
+<button id="wipe">Clear history</button>
+<footer><p>Download only media you own or have permission to save. History stays in this browser. On iPhone, saved files appear in the Files app, under Downloads.</p></footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}) => Object.assign(document.createElement(tag), props);
+const mb = n => n ? (n / 1048576).toFixed(1) + ' MB' : '';
+async function api(path, body) {
+  const r = await fetch(path, body && {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw Error(typeof data.detail === 'string' ? data.detail : 'The server couldn’t complete that. Try again.');
+  return data;
+}
+function read() { try { return JSON.parse(localStorage.velora || '[]'); } catch { return []; } }
+function history() {
+  const list = read();
+  $('history').replaceChildren(...(list.length ? list : ['Nothing yet.']).map(t => el('p', {textContent: t})));
+}
+function card(item) {
+  const box = el('article');
+  if (item.thumb) box.append(el('img', {src: item.thumb, alt: '', referrerPolicy: 'no-referrer'}));
+  box.append(el('h3', {textContent: item.title}));
+  box.append(el('p', {textContent: item.note || [item.duration && Math.round(item.duration) + ' s', mb(item.size)].filter(Boolean).join(', ')}));
+  const pick = el('select', {ariaLabel: 'Quality'});
+  pick.append(new Option(item.kind === 'image' ? 'Best available image' : 'Best available quality', 'original'));
+  (item.heights || []).forEach(h => pick.append(new Option(h + 'p', h)));
+  if (item.audio) pick.append(new Option('Audio only', 'audio'));
+  const button = el('button', {className: 'go', textContent: 'Download'});
+  const info = el('p'), bar = el('progress', {max: 1, hidden: true});
+  button.onclick = async () => {
+    button.disabled = true; bar.hidden = false; info.textContent = 'Preparing file…';
+    try {
+      const {id} = await api('/api/jobs', {id: item.id, choice: pick.value});
+      let job;
+      do {
+        await new Promise(r => setTimeout(r, 800));
+        job = await api('/api/jobs/' + id);
+        if (job.total) {
+          bar.value = job.done / job.total;
+          info.textContent = `Server fetching: ${mb(job.done)} of ${mb(job.total)}` + (job.speed ? `, ${mb(job.speed)}/s` : '') + (job.eta ? `, ${Math.round(job.eta)} s left` : '');
+        }
+      } while (job.status === 'working');
+      if (job.status !== 'ready') throw Error('Download failed. Analyse the link again and retry.');
+      info.textContent = 'Ready.';
+      info.append(' ', el('a', {className: 'btn', href: '/api/files/' + id, textContent: 'Save file', download: ''}));
+      try { localStorage.velora = JSON.stringify([item.title, ...read()].slice(0, 10)); } catch {}
+      history();
+    } catch (e) { info.textContent = e.message; }
+    button.disabled = false; bar.hidden = true;
+  };
+  box.append(pick, ' ', button, bar, info);
+  return box;
+}
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  $('results').replaceChildren(); $('msg').textContent = 'Analysing…';
+  try {
+    const items = await api('/api/analyse', {url: $('url').value});
+    $('results').append(...items.map(card)); $('msg').textContent = '';
+  } catch (err) { $('msg').textContent = err.message; }
+};
+$('form').onreset = () => { $('results').replaceChildren(); $('msg').textContent = ''; };
+$('paste').onclick = async () => {
+  try { $('url').value = await navigator.clipboard.readText(); }
+  catch { $('msg').textContent = 'Your browser blocked pasting. Long-press the field and choose Paste.'; }
+};
+$('wipe').onclick = () => { try { localStorage.removeItem('velora'); } catch {} history(); };
+history();
+</script>
+</body>
+</html>
